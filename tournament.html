@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manchester City × Pudgy Penguins — Double Elimination Tournament</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; min-height: 100vh; overflow-x: hidden; }
+  body {
+    font-family: 'Nunito', 'Quicksand', -apple-system, sans-serif;
+    color: #fff;
+    background: linear-gradient(160deg, #0a1628 0%, #1C2C5B 35%, #0f2040 65%, #0a1628 100%);
+    position: relative;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; opacity: 0.04;
+    background-image: radial-gradient(circle at 20% 30%, #6CABDD 1px, transparent 1px),
+                      radial-gradient(circle at 80% 70%, #6CABDD 1px, transparent 1px),
+                      radial-gradient(circle at 50% 50%, #FFC659 .5px, transparent .5px);
+    background-size: 60px 60px, 80px 80px, 40px 40px;
+  }
+  .orb1 { position: fixed; top: -80px; right: -60px; width: 350px; height: 350px; background: radial-gradient(circle, rgba(108,173,223,0.12) 0%, transparent 70%); pointer-events: none; }
+  .orb2 { position: fixed; bottom: -100px; left: -80px; width: 400px; height: 400px; background: radial-gradient(circle, rgba(255,198,89,0.08) 0%, transparent 70%); pointer-events: none; }
+
+  #app { position: relative; z-index: 1; padding: 24px 20px 40px; max-width: 1200px; margin: 0 auto; }
+
+  .header { text-align: center; margin-bottom: 20px; }
+  .header h1 {
+    font-size: 28px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 2px;
+    background: linear-gradient(90deg, #6CABDD, #FFFFFF, #6CABDD); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .header h2 {
+    font-size: 18px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 4px;
+    background: linear-gradient(90deg, #FFC659, #FFE0A0, #FFC659); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .header .subtitle { font-size: 11px; color: rgba(108,173,223,0.5); letter-spacing: 0.2em; text-transform: uppercase; }
+
+  .controls { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .progress-text { font-size: 11px; color: rgba(255,255,255,0.4); font-weight: 700; }
+  .progress-bar { width: 150px; height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #6CABDD, #FFC659); border-radius: 3px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+
+  .btn {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(108,173,223,0.2); color: rgba(255,255,255,0.5);
+    font-size: 10px; padding: 5px 14px; border-radius: 20px; cursor: pointer;
+    font-family: inherit; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    transition: all 0.2s; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn:hover { background: rgba(108,173,223,0.15); color: #fff; }
+  .btn:disabled { opacity: 0.3; cursor: default; }
+  .btn:disabled:hover { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.5); }
+  .btn-undo { background: rgba(108,173,223,0.12); border-color: rgba(108,173,223,0.3); color: #6CABDD; }
+
+  .tabs { display: flex; justify-content: center; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab {
+    background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.4); border: 1px solid rgba(255,255,255,0.06);
+    padding: 9px 22px; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit;
+    letter-spacing: 0.04em; border-radius: 24px; transition: all 0.3s;
+  }
+  .tab.active {
+    background: linear-gradient(135deg, rgba(108,173,223,0.25), rgba(255,198,89,0.15));
+    color: #fff; border-color: rgba(108,173,223,0.35);
+  }
+
+  .bracket-desc { text-align: center; margin-bottom: 16px; font-size: 11px; font-weight: 600; }
+  .bracket-desc.upper { color: rgba(108,173,223,0.4); }
+  .bracket-desc.lower { color: rgba(255,198,89,0.5); }
+
+  .rounds { display: flex; gap: 24px; justify-content: center; align-items: flex-start; overflow-x: auto; padding: 0 12px 12px; }
+  .round-col { display: flex; flex-direction: column; align-items: center; min-width: 170px; }
+  .round-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.18em; color: #6CABDD; margin-bottom: 14px; white-space: nowrap; }
+  .round-matches { display: flex; flex-direction: column; justify-content: space-around; flex: 1; }
+
+  .match-card {
+    width: 160px; border-radius: 10px; overflow: visible; position: relative;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.3); border: 1px solid rgba(108,173,223,0.15);
+    background: rgba(28,44,91,0.4); backdrop-filter: blur(8px); flex-shrink: 0;
+  }
+  .match-card.grand-final { box-shadow: 0 0 20px rgba(108,173,223,0.25), 0 0 40px rgba(255,198,89,0.1); border: 1.5px solid rgba(255,198,89,0.4); }
+
+  .slot {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px; border: none; width: 100%;
+    font-family: 'Nunito', sans-serif; font-size: 12px; font-weight: 600;
+    transition: all 0.25s ease; letter-spacing: 0.01em;
+    background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.85); cursor: pointer;
+  }
+  .slot.top { border-radius: 10px 10px 0 0; }
+  .slot.bottom { border-radius: 0 0 10px 10px; border-top: 1px solid rgba(108,173,223,0.15); }
+  .slot.empty { background: rgba(255,255,255,0.02); color: rgba(255,255,255,0.2); cursor: default; }
+  .slot.winner { background: rgba(108,173,223,0.2); color: #fff; font-weight: 800; }
+  .slot.loser { background: rgba(28,44,91,0.15); color: rgba(255,255,255,0.35); text-decoration: line-through; opacity: 0.5; }
+  .slot.champion { background: linear-gradient(90deg, #FFC659, #FFE0A0, #FFC659); color: #1C2C5B; font-weight: 800; }
+  .slot.clickable:hover { background: rgba(108,173,223,0.3); color: #fff; }
+  .slot:disabled { cursor: default; }
+
+  .undo-btn {
+    position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%;
+    background: rgba(28,44,91,0.95); border: 1px solid rgba(108,173,223,0.3);
+    color: #6CABDD; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; padding: 0; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.3); z-index: 5;
+  }
+  .undo-btn:hover { background: #EC3325; color: #fff; border-color: #EC3325; }
+
+  .champion-banner {
+    text-align: center; padding: 20px 24px; margin: 0 auto 20px; max-width: 400px;
+    background: linear-gradient(135deg, rgba(108,173,223,0.1), rgba(255,198,89,0.12), rgba(108,173,223,0.1));
+    border: 1.5px solid rgba(255,198,89,0.35); border-radius: 16px;
+    animation: champPulse 3s ease-in-out infinite;
+  }
+  .champion-banner .emoji { font-size: 32px; margin-bottom: 6px; }
+  .champion-banner .label { font-size: 11px; color: #6CABDD; letter-spacing: 0.25em; text-transform: uppercase; margin-bottom: 4px; font-weight: 800; }
+  .champion-banner .name {
+    font-size: 26px; font-weight: 900;
+    background: linear-gradient(90deg, #FFC659, #fff, #FFC659); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+
+  .toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    background: rgba(28,44,91,0.95); backdrop-filter: blur(12px);
+    border: 1px solid rgba(108,173,223,0.3); color: #fff;
+    padding: 11px 24px; border-radius: 24px; font-size: 13px; font-weight: 700;
+    z-index: 100; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    animation: toastSlide 0.35s cubic-bezier(0.16,1,0.3,1);
+    max-width: 90vw; text-align: center; pointer-events: none;
+  }
+
+  .eliminated-section { margin-top: 16px; text-align: center; }
+  .eliminated-label { font-size: 10px; color: rgba(255,255,255,0.3); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 10px; font-weight: 800; }
+  .eliminated-list { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 480px; margin: 0 auto; }
+  .eliminated-tag {
+    font-size: 11px; padding: 4px 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.25); border-radius: 16px; text-decoration: line-through; font-weight: 600;
+  }
+
+  .grand-section { display: flex; flex-direction: column; align-items: center; gap: 28px; padding-top: 20px; }
+  .grand-intro { text-align: center; max-width: 340px; }
+  .grand-intro .icon { font-size: 42px; margin-bottom: 8px; }
+  .grand-intro p { font-size: 11px; color: rgba(108,173,223,0.5); font-weight: 600; line-height: 1.6; }
+  .gf-label { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 10px; font-weight: 800; text-align: center; }
+  .gf-label.main { color: #6CABDD; }
+  .gf-label.reset { color: #FFC659; }
+
+  .footer { text-align: center; margin-top: 24px; font-size: 10px; color: rgba(108,173,223,0.25); letter-spacing: 0.15em; font-weight: 700; }
+
+  @keyframes champPulse { 0%,100% { box-shadow: 0 0 12px rgba(255,198,89,0.15); } 50% { box-shadow: 0 0 30px rgba(255,198,89,0.35); } }
+  @keyframes toastSlide { from { opacity:0; transform: translateX(-50%) translateY(16px); } to { opacity:1; transform: translateX(-50%) translateY(0); } }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="orb1"></div>
+<div class="orb2"></div>
+<div id="app">
+  <div class="header">
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" style="margin-bottom:4px">
+      <ellipse cx="12" cy="14" rx="7" ry="8" fill="#1C2C5B"/><ellipse cx="12" cy="14.5" rx="4.5" ry="6" fill="white"/>
+      <circle cx="9.5" cy="11" r="1.2" fill="#1C2C5B"/><circle cx="14.5" cy="11" r="1.2" fill="#1C2C5B"/>
+      <circle cx="9.8" cy="10.7" r="0.4" fill="white"/><circle cx="14.8" cy="10.7" r="0.4" fill="white"/>
+      <ellipse cx="12" cy="13.2" rx="1" ry="0.6" fill="#FFC659"/>
+    </svg>
+    <h1>Manchester City</h1>
+    <h2>× Pudgy Penguins</h2>
+    <p class="subtitle">Double Elimination Tournament · 16 Teams</p>
+    <div class="controls">
+      <span class="progress-text" id="progressText">0/30</span>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      <button class="btn btn-undo" id="undoBtn" disabled onclick="handleUndo()"><span style="font-size:13px">↺</span> Undo</button>
+      <button class="btn" onclick="handleReset()">Reset</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="upper" onclick="switchTab('upper')">🏟️ Main Stage</button>
+    <button class="tab" data-tab="lower" onclick="switchTab('lower')">🐧 Comeback Trail</button>
+    <button class="tab" data-tab="grand" onclick="switchTab('grand')">🏆 Grand Final</button>
+  </div>
+
+  <div id="championBanner" class="champion-banner hidden">
+    <div class="emoji">🐧🏆</div>
+    <div class="label">Tournament Champion</div>
+    <div class="name" id="championName"></div>
+  </div>
+
+  <div id="bracketUpper"></div>
+  <div id="bracketLower" class="hidden"></div>
+  <div id="bracketGrand" class="hidden"></div>
+
+  <div id="toastEl" class="toast hidden"></div>
+
+  <div class="footer">MANCHESTER CITY × PUDGY PENGUINS · 2026</div>
+</div>
+
+<script>
+const TEAM_NAMES = [
+  "Icy Strikers", "Pudgy FC", "Frosty XI", "Penguin Utd",
+  "Arctic Blues", "Waddle Town", "Igloo City", "Snowdrift FC",
+  "Glacial FC", "Flipper Rovers", "Blizzard FC", "Tundra Utd",
+  "Huddle Town", "Paxton FC", "Frost Giants", "Pengu Rangers"
+];
+
+let state, historyStack = [], activeTab = "upper", toastTimer = null;
+
+function createInitialState() {
+  const wb = [], lb = [];
+  for (let i = 0; i < 8; i++) wb.push({ id:`wb-r1-${i}`, round:1, bracket:"upper", teamA:TEAM_NAMES[i*2], teamB:TEAM_NAMES[i*2+1], winner:null, loser:null });
+  for (let i = 0; i < 4; i++) wb.push({ id:`wb-r2-${i}`, round:2, bracket:"upper", teamA:null, teamB:null, winner:null, loser:null });
+  for (let i = 0; i < 2; i++) wb.push({ id:`wb-r3-${i}`, round:3, bracket:"upper", teamA:null, teamB:null, winner:null, loser:null });
+  wb.push({ id:`wb-r4-0`, round:4, bracket:"upper", teamA:null, teamB:null, winner:null, loser:null });
+  for (let i = 0; i < 4; i++) lb.push({ id:`lb-r1-${i}`, round:1, bracket:"lower", teamA:null, teamB:null, winner:null, loser:null });
+  for (let i = 0; i < 4; i++) lb.push({ id:`lb-r2-${i}`, round:2, bracket:"lower", teamA:null, teamB:null, winner:null, loser:null });
+  for (let i = 0; i < 2; i++) lb.push({ id:`lb-r3-${i}`, round:3, bracket:"lower", teamA:null, teamB:null, winner:null, loser:null });
+  for (let i = 0; i < 2; i++) lb.push({ id:`lb-r4-${i}`, round:4, bracket:"lower", teamA:null, teamB:null, winner:null, loser:null });
+  lb.push({ id:`lb-r5-0`, round:5, bracket:"lower", teamA:null, teamB:null, winner:null, loser:null });
+  lb.push({ id:`lb-r6-0`, round:6, bracket:"lower", teamA:null, teamB:null, winner:null, loser:null });
+  const gf = [
+    { id:'gf-0', round:1, bracket:"grand", teamA:null, teamB:null, winner:null, loser:null },
+    { id:'gf-1', round:2, bracket:"grand", teamA:null, teamB:null, winner:null, loser:null }
+  ];
+  return { wb, lb, gf, eliminated:[], champion:null };
+}
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function fm(s,id) { return [...s.wb,...s.lb,...s.gf].find(m=>m.id===id); }
+
+function propagate(s) {
+  const f=id=>fm(s,id);
+  for (let i=0;i<4;i++){const m1=f(`wb-r1-${i*2}`),m2=f(`wb-r1-${i*2+1}`),t=f(`wb-r2-${i}`);t.teamA=m1.winner;t.teamB=m2.winner;}
+  for (let i=0;i<2;i++){const m1=f(`wb-r2-${i*2}`),m2=f(`wb-r2-${i*2+1}`),t=f(`wb-r3-${i}`);t.teamA=m1.winner;t.teamB=m2.winner;}
+  {const m1=f('wb-r3-0'),m2=f('wb-r3-1'),t=f('wb-r4-0');t.teamA=m1.winner;t.teamB=m2.winner;}
+
+  for (let i=0;i<4;i++){const m1=f(`wb-r1-${i*2}`),m2=f(`wb-r1-${i*2+1}`),t=f(`lb-r1-${i}`);t.teamA=m1.loser;t.teamB=m2.loser;}
+  const cx=[3,2,1,0];
+  for (let i=0;i<4;i++){const lm=f(`lb-r1-${i}`),wm=f(`wb-r2-${cx[i]}`),t=f(`lb-r2-${i}`);t.teamA=lm.winner;t.teamB=wm.loser;}
+  for (let i=0;i<2;i++){const m1=f(`lb-r2-${i*2}`),m2=f(`lb-r2-${i*2+1}`),t=f(`lb-r3-${i}`);t.teamA=m1.winner;t.teamB=m2.winner;}
+  for (let i=0;i<2;i++){const lm=f(`lb-r3-${i}`),wm=f(`wb-r3-${1-i}`),t=f(`lb-r4-${i}`);t.teamA=lm.winner;t.teamB=wm.loser;}
+  {const m1=f('lb-r4-0'),m2=f('lb-r4-1'),t=f('lb-r5-0');t.teamA=m1.winner;t.teamB=m2.winner;}
+  {const lm=f('lb-r5-0'),wm=f('wb-r4-0'),t=f('lb-r6-0');t.teamA=lm.winner;t.teamB=wm.loser;}
+
+  {const wb=f('wb-r4-0'),lb=f('lb-r6-0'),gf=f('gf-0');gf.teamA=wb.winner;gf.teamB=lb.winner;}
+  s.champion=null;
+  {const gf0=f('gf-0'),gf1=f('gf-1');
+    if(gf0.winner&&gf0.winner===gf0.teamB){gf1.teamA=gf0.teamA;gf1.teamB=gf0.teamB;}
+    else if(gf0.winner===gf0.teamA){s.champion=gf0.winner;}
+    if(!gf0.winner||gf0.winner===gf0.teamA){gf1.teamA=null;gf1.teamB=null;gf1.winner=null;gf1.loser=null;}
+  }
+  if(f('gf-1').winner) s.champion=f('gf-1').winner;
+
+  const elim=new Set();
+  s.lb.forEach(m=>{if(m.loser)elim.add(m.loser);});
+  const gf0=f('gf-0');
+  if(gf0.winner===gf0.teamA&&gf0.teamB)elim.add(gf0.teamB);
+  const gf1=f('gf-1');
+  if(gf1.loser)elim.add(gf1.loser);
+  s.eliminated=[...elim];
+  return s;
+}
+
+function getDependents(mid) {
+  const deps=[],p=mid.split('-');
+  let bk,rnd,idx;
+  if(p[0]==='wb'){bk='upper';rnd=parseInt(p[1].slice(1));idx=parseInt(p[2]);}
+  else if(p[0]==='lb'){bk='lower';rnd=parseInt(p[1].slice(1));idx=parseInt(p[2]);}
+  else if(p[0]==='gf'){bk='grand';rnd=1;idx=parseInt(p[1]);}
+  else return deps;
+  const cx=[3,2,1,0];
+  if(bk==='upper'){
+    if(rnd===1){deps.push(`wb-r2-${Math.floor(idx/2)}`);deps.push(`lb-r1-${Math.floor(idx/2)}`);}
+    else if(rnd===2){deps.push(`wb-r3-${Math.floor(idx/2)}`);for(let i=0;i<4;i++)if(cx[i]===idx)deps.push(`lb-r2-${i}`);}
+    else if(rnd===3){deps.push('wb-r4-0');deps.push(`lb-r4-${1-idx}`);}
+    else if(rnd===4){deps.push('lb-r6-0');deps.push('gf-0');}
+  } else if(bk==='lower'){
+    if(rnd===1)deps.push(`lb-r2-${idx}`);
+    else if(rnd===2)deps.push(`lb-r3-${Math.floor(idx/2)}`);
+    else if(rnd===3)deps.push(`lb-r4-${idx}`);
+    else if(rnd===4)deps.push('lb-r5-0');
+    else if(rnd===5)deps.push('lb-r6-0');
+    else if(rnd===6)deps.push('gf-0');
+  } else if(bk==='grand'){
+    if(mid==='gf-0')deps.push('gf-1');
+  }
+  return deps;
+}
+function getAllDependents(mid){
+  const all=new Set(),q=[mid];
+  while(q.length){const c=q.shift();for(const d of getDependents(c)){if(!all.has(d)){all.add(d);q.push(d);}}}
+  return all;
+}
+
+function selectWinner(matchId, winner) {
+  const m=fm(state,matchId);
+  if(!m||m.winner||!m.teamA||!m.teamB)return;
+  historyStack.push(clone(state));
+  const s=clone(state);
+  const match=fm(s,matchId);
+  match.winner=winner;
+  match.loser=match.teamA===winner?match.teamB:match.teamA;
+  state=propagate(s);
+  const loser=m.teamA===winner?m.teamB:m.teamA;
+  if(m.bracket==='upper')showToast(`${winner} advances! ${loser} heads to the Comeback Trail 🐧`);
+  else if(m.bracket==='lower')showToast(`${winner} stays alive! ${loser} bows out ❄️`);
+  else showToast(`${winner} takes the Grand Final! 🏆`);
+  render();
+}
+
+function undoMatch(matchId) {
+  const m=fm(state,matchId);
+  if(!m||!m.winner)return;
+  historyStack.push(clone(state));
+  const s=clone(state);
+  s.champion=null;
+  const match=fm(s,matchId);
+  match.winner=null;match.loser=null;
+  const downstream=getAllDependents(matchId);
+  const all=[...s.wb,...s.lb,...s.gf];
+  for(const depId of downstream){const d=all.find(x=>x.id===depId);if(d){d.winner=null;d.loser=null;d.teamA=null;d.teamB=null;}}
+  state=propagate(s);
+  showToast('↺ Match result reversed');
+  render();
+}
+
+function handleUndo(){
+  if(!historyStack.length)return;
+  state=historyStack.pop();
+  showToast('↺ Last action undone');
+  render();
+}
+function handleReset(){
+  historyStack.push(clone(state));
+  state=createInitialState();
+  showToast('🔄 Tournament reset');
+  render();
+}
+
+function showToast(msg){
+  const el=document.getElementById('toastEl');
+  el.textContent=msg;el.classList.remove('hidden');
+  if(toastTimer)clearTimeout(toastTimer);
+  el.style.animation='none';el.offsetHeight;el.style.animation='';
+  toastTimer=setTimeout(()=>el.classList.add('hidden'),2800);
+}
+
+function switchTab(tab){
+  activeTab=tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));
+  document.getElementById('bracketUpper').classList.toggle('hidden',tab!=='upper');
+  document.getElementById('bracketLower').classList.toggle('hidden',tab!=='lower');
+  document.getElementById('bracketGrand').classList.toggle('hidden',tab!=='grand');
+  render();
+}
+
+function esc(str){return str?str.replace(/'/g,"\\'"):'';}
+
+function renderMatchCard(m,isGF){
+  const canClick=m.teamA&&m.teamB&&!m.winner;
+  const isDone=!!m.winner;
+  function cls(team,pos){
+    let c='slot '+pos;
+    if(!team)return c+' empty';
+    if(state.champion===team)return c+' champion';
+    if(m.winner===team)return c+' winner';
+    if(m.loser===team)return c+' loser';
+    if(canClick)c+=' clickable';
+    return c;
+  }
+  function content(team){
+    const isC=state.champion===team,isW=m.winner===team&&!isC;
+    let left=team||'TBD';
+    if(isC)left='🐧 '+left;
+    let right='';
+    if(isC)right=' 🏆';
+    else if(isW)right=' <span style="font-size:9px;color:#6CABDD">▶</span>';
+    return `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${left}</span>${right}`;
+  }
+  let html=`<div class="match-card${isGF?' grand-final':''}">`;
+  html+=`<button class="${cls(m.teamA,'top')}" ${canClick&&m.teamA?`onclick="selectWinner('${m.id}','${esc(m.teamA)}')"` :'disabled'}>${content(m.teamA)}</button>`;
+  html+=`<button class="${cls(m.teamB,'bottom')}" ${canClick&&m.teamB?`onclick="selectWinner('${m.id}','${esc(m.teamB)}')"` :'disabled'}>${content(m.teamB)}</button>`;
+  if(isDone)html+=`<button class="undo-btn" onclick="undoMatch('${m.id}')" title="Undo this result">↺</button>`;
+  html+='</div>';
+  return html;
+}
+
+function render(){
+  const all=[...state.wb,...state.lb,...state.gf];
+  const done=all.filter(m=>m.winner).length,total=all.length;
+  document.getElementById('progressText').textContent=`${done}/${total}`;
+  document.getElementById('progressFill').style.width=`${(done/total)*100}%`;
+  const ub=document.getElementById('undoBtn');
+  ub.disabled=historyStack.length===0;
+  ub.innerHTML=`<span style="font-size:13px">↺</span> Undo${historyStack.length?` (${historyStack.length})`:''}`;
+
+  const cb=document.getElementById('championBanner');
+  if(state.champion){cb.classList.remove('hidden');document.getElementById('championName').textContent=state.champion;}
+  else cb.classList.add('hidden');
+
+  if(activeTab==='upper'){
+    const labels={1:'Round 1',2:'Quarterfinals',3:'Semifinals',4:'Final'};
+    const heights={1:null,2:500,3:500,4:500};
+    let html='<div class="bracket-desc upper">Teams on the Main Stage — one loss sends you to the Comeback Trail</div><div class="rounds">';
+    for(const r of [1,2,3,4]){
+      const matches=state.wb.filter(m=>m.round===r);
+      const h=heights[r];
+      const gap=h?Math.max(10,(h-matches.length*56)/(matches.length+1)):16;
+      html+=`<div class="round-col"><div class="round-label">${labels[r]}</div><div class="round-matches" style="gap:${gap}px${h?';min-height:'+h+'px':''}">`;
+      matches.forEach(m=>{html+=renderMatchCard(m,false);});
+      html+='</div></div>';
+    }
+    html+='</div>';
+    document.getElementById('bracketUpper').innerHTML=html;
+  }
+
+  if(activeTab==='lower'){
+    const labels={1:'Round 1',2:'Round 2',3:'Round 3',4:'Round 4',5:'Semifinal',6:'Final'};
+    const heights={1:null,2:null,3:320,4:320,5:320,6:320};
+    let html='<div class="bracket-desc lower">Teams fighting their way back — lose here and the journey ends</div><div class="rounds">';
+    for(const r of [1,2,3,4,5,6]){
+      const matches=state.lb.filter(m=>m.round===r);
+      const h=heights[r];
+      const gap=h?Math.max(10,(h-matches.length*56)/(matches.length+1)):16;
+      html+=`<div class="round-col"><div class="round-label">${labels[r]}</div><div class="round-matches" style="gap:${gap}px${h?';min-height:'+h+'px':''}">`;
+      matches.forEach(m=>{html+=renderMatchCard(m,false);});
+      html+='</div></div>';
+    }
+    html+='</div>';
+    document.getElementById('bracketLower').innerHTML=html;
+  }
+
+  if(activeTab==='grand'){
+    let html='<div class="grand-section">';
+    html+='<div class="grand-intro"><div class="icon">🏟️</div><p>Main Stage champion vs Comeback Trail champion. If the Comeback Trail winner takes this match, a deciding rematch is played.</p></div>';
+    html+='<div><div class="gf-label main">Grand Final</div>'+renderMatchCard(state.gf[0],true)+'</div>';
+    if(state.gf[0].winner===state.gf[0].teamB&&state.gf[0].teamB){
+      html+='<div><div class="gf-label reset">⚡ Deciding Match</div>'+renderMatchCard(state.gf[1],true)+'</div>';
+    }
+    if(state.eliminated.length>0){
+      html+=`<div class="eliminated-section"><div class="eliminated-label">Out of the Tournament (${state.eliminated.length}/16)</div><div class="eliminated-list">`;
+      state.eliminated.forEach(t=>{html+=`<span class="eliminated-tag">${t}</span>`;});
+      html+='</div></div>';
+    }
+    html+='</div>';
+    document.getElementById('bracketGrand').innerHTML=html;
+  }
+}
+
+state=createInitialState();
+render();
+</script>
+</body>
+</html>
